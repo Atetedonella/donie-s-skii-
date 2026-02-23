@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Donie's Skii - Pro Version</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    background:#111;
+    overflow:hidden;
+}
+
+/* INTRO */
+#intro{
+    position:absolute;
+    width:100%;
+    height:100vh;
+    background:linear-gradient(#000,#333);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    color:white;
+}
+
+#intro h1{
+    font-size:60px;
+    margin-bottom:20px;
+}
+
+button{
+    padding:12px 30px;
+    font-size:18px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+/* GAME AREA */
+#gameArea{
+    width:500px;
+    height:650px;
+    margin:20px auto;
+    background:#555;
+    border:5px solid white;
+    position:relative;
+    overflow:hidden;
+    display:none;
+}
+
+#hud{
+    position:absolute;
+    top:10px;
+    width:100%;
+    display:flex;
+    justify-content:space-around;
+    color:white;
+    font-weight:bold;
+    z-index:1000;
+}
+
+.roadLine{
+    width:10px;
+    height:100px;
+    background:white;
+    position:absolute;
+    left:245px;
+}
+
+.player, .ai{
+    width:50px;
+    height:90px;
+    position:absolute;
+    bottom:10px;
+    text-align:center;
+}
+
+.head{
+    width:30px;
+    height:30px;
+    background:#ffcc99;
+    border-radius:50%;
+    margin:0 auto;
+}
+
+.body{
+    width:35px;
+    height:40px;
+    background:blue;
+    margin:0 auto;
+}
+
+.board{
+    width:50px;
+    height:10px;
+    background:black;
+    border-radius:5px;
+    margin:0 auto;
+}
+
+.player{ left:120px; }
+.ai{ left:320px; }
+
+.wheel{
+    width:50px;
+    height:50px;
+    background:black;
+    border-radius:50%;
+    position:absolute;
+    top:-60px;
+}
+
+#message{
+    position:absolute;
+    top:280px;
+    width:100%;
+    text-align:center;
+    font-size:40px;
+    color:white;
+    display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="intro">
+    <h1>DONIE'S SKII</h1>
+    <button onclick="startGame()">START GAME</button>
+</div>
+
+<div id="gameArea">
+    <div id="hud">
+        <div id="score">Score: 0</div>
+        <div id="lives">Lives: ❤️❤️❤️</div>
+        <div id="distance">Distance: 0 / 1000</div>
+    </div>
+    <div id="message"></div>
+</div>
+
+<script>
+let gameArea = document.getElementById("gameArea");
+let intro = document.getElementById("intro");
+let message = document.getElementById("message");
+
+let scoreEl = document.getElementById("score");
+let livesEl = document.getElementById("lives");
+let distanceEl = document.getElementById("distance");
+
+let player, ai;
+let speed = 5;
+let score = 0;
+let lives = 3;
+let distance = 0;
+let aiDistance = 0;
+let gameRunning = false;
+let playerX = 120;
+let aiDirection = 1;
+
+function createCharacter(className){
+    let char = document.createElement("div");
+    char.classList.add(className);
+    char.innerHTML = `
+        <div class="head"></div>
+        <div class="body"></div>
+        <div class="board"></div>
+    `;
+    gameArea.appendChild(char);
+    return char;
+}
+
+function startGame(){
+    intro.style.display="none";
+    gameArea.style.display="block";
+    gameRunning=true;
+
+    player = createCharacter("player");
+    ai = createCharacter("ai");
+
+    createRoad();
+    setInterval(createWheel,1200);
+    setInterval(updateScore,1000);
+    gameLoop();
+}
+
+function createRoad(){
+    for(let i=0;i<5;i++){
+        let line=document.createElement("div");
+        line.classList.add("roadLine");
+        line.style.top=(i*150)+"px";
+        gameArea.appendChild(line);
+    }
+}
+
+function moveLines(){
+    document.querySelectorAll(".roadLine").forEach(line=>{
+        let top=line.offsetTop;
+        if(top>=650) line.style.top="-100px";
+        else line.style.top=top+speed+"px";
+    });
+}
+
+document.addEventListener("keydown",function(e){
+    if(!gameRunning) return;
+    if(e.key==="ArrowLeft" && playerX>0) playerX-=20;
+    if(e.key==="ArrowRight" && playerX<450) playerX+=20;
+    player.style.left=playerX+"px";
+});
+
+function moveAI(){
+    let aiX=ai.offsetLeft;
+    if(aiX>=450) aiDirection=-1;
+    if(aiX<=0) aiDirection=1;
+    ai.style.left=aiX+(aiDirection*3)+"px";
+
+    aiDistance+=0.8;
+}
+
+function createWheel(){
+    if(!gameRunning) return;
+
+    let wheel=document.createElement("div");
+    wheel.classList.add("wheel");
+    wheel.style.left=Math.floor(Math.random()*450)+"px";
+    gameArea.appendChild(wheel);
+
+    let move=setInterval(()=>{
+        if(!gameRunning){
+            clearInterval(move);
+            return;
+        }
+
+        let top=wheel.offsetTop;
+        wheel.style.top=top+speed+"px";
+
+        if(
+            wheel.offsetTop+50>player.offsetTop &&
+            wheel.offsetLeft<player.offsetLeft+50 &&
+            wheel.offsetLeft+50>player.offsetLeft
+        ){
+            wheel.remove();
+            loseLife();
+        }
+
+        if(top>650) wheel.remove();
+
+    },20);
+}
+
+function loseLife(){
+    lives--;
+    livesEl.innerHTML="Lives: "+ "❤️".repeat(lives);
+    if(lives<=0) endGame("AI WINS 😈");
+}
+
+function updateScore(){
+    if(!gameRunning) return;
+    score+=10;
+    distance+=5;
+    speed+=0.2;
+
+    scoreEl.innerHTML="Score: "+score;
+    distanceEl.innerHTML="Distance: "+Math.floor(distance)+" / 1000";
+
+    if(distance>=1000) endGame("YOU WIN 🎉");
+    if(aiDistance>=1000) endGame("AI WINS 😈");
+}
+
+function endGame(text){
+    gameRunning=false;
+    message.style.display="block";
+    message.innerHTML=text+"<br><br><button onclick='location.reload()'>RESTART</button>";
+}
+
+function gameLoop(){
+    if(gameRunning){
+        moveLines();
+        moveAI();
+        requestAnimationFrame(gameLoop);
+    }
+}
+</script>
+
+</body>
+</html>
